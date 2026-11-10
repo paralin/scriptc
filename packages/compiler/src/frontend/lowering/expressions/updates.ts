@@ -78,6 +78,7 @@ import {
   keyedFieldTarget,
   keyedFieldWrite,
   saveKeyedFieldKey,
+  tupleElementTarget,
 } from "./keyed-field-targets.js";
 
 /** Read-modify-write updates read the member first: an unassigned
@@ -666,7 +667,8 @@ export function lowerIncDec(
       ? (lowerer.fieldTarget(access) ?? staticAccessorFieldTarget(lowerer, access))
       : (symbolFieldTarget(lowerer, access) ??
         elementAccessorFieldTarget(lowerer, access, raw) ??
-        keyedFieldTarget(lowerer, access, true));
+        keyedFieldTarget(lowerer, access, true) ??
+        tupleElementTarget(lowerer, access));
     if (target && lowerer.dynConvertible(target.fieldType)) {
       checkDeferredMemberReceiver(lowerer, target, access);
       target.obj = save(target.obj, "%incrementReceiver");
@@ -1805,7 +1807,9 @@ export function lowerFieldCompoundValue(
       ? (lowerer.fieldTarget(access) ??
         staticAccessorFieldTarget(lowerer, access) ??
         assertedUnionFieldTarget(lowerer, access))
-      : (symbolFieldTarget(lowerer, access) ?? keyedFieldTarget(lowerer, access, true));
+      : (symbolFieldTarget(lowerer, access) ??
+        keyedFieldTarget(lowerer, access, true) ??
+        tupleElementTarget(lowerer, access));
   const target = providedTarget ?? targetOf();
   if (!target)
     lowerer.unsupported("SC1090", access, "compound assignment to unsupported field targets");

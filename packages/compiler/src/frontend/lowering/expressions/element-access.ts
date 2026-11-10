@@ -154,6 +154,7 @@ import { isClassCallback } from "../class-callbacks.js";
 import {
   elementAccessorFieldTarget,
   isKeyedFieldAccess,
+  isTupleElementAccess,
   keyedFieldRead,
   keyedFieldWrite,
   sameTypedFieldKeys,
@@ -3150,7 +3151,7 @@ export function lowerElementCompoundParts(
   // A record through a computed key (`totals[side] += n` with a literal
   // union key, `counts[name] += 1` on an index-signature record): the
   // member compound's receiver, key, old value, rhs, write sequence.
-  if (isKeyedFieldAccess(lowerer, target))
+  if (isKeyedFieldAccess(lowerer, target) || isTupleElementAccess(lowerer, target))
     return { expr: lowerFieldCompoundValue(lowerer, target, op, expr.right, loc), stmts: null };
   const checked = lowerer.lowerExpr(target.expression);
   // `n["x"] op= v` on an accessor property: the bracket spelling of the
