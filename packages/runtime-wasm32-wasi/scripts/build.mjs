@@ -11,6 +11,8 @@ process.env.SCRIPTC_RUNTIME_PACK_CONFIG = JSON.stringify({
   // so an always-linked copy drags the unit and everything it reaches into
   // every wasm program (001-hello: 69 KiB by feature, 290 KiB force-included,
   // past the compact-release-wasm ceiling).
+  // scr_wasm_malloc.c fixes the allocator, which the linking zig would choose.
+  extraRuntimeSources: ["scr_wasm_malloc.c"],
   runtimeDefines: ["_GNU_SOURCE", "_WASI_EMULATED_SIGNAL", "_WASI_EMULATED_PROCESS_CLOCKS"],
   omitRuntimeSources: ["scr_child.c"],
   omitOptionalSources: [
