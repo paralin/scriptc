@@ -6219,7 +6219,7 @@ export class Lowerer {
    * Threaded into every mapType call; its `unions` array becomes
    * IrModule.unions. An arm's index in the canonical list is its runtime
    * tag. */
-  readonly unions = new UnionRegistry();
+  readonly unions = new UnionRegistry(this.shapes);
   /** Context-free successful type mappings. See TypeMapperCtx.typeMemo. */
   readonly typeMemo = new Map<number, IrType>();
   /** Successful mappings that read no generic-instantiation scope state
@@ -20594,13 +20594,23 @@ export class Lowerer {
       cached.unions !== this.unions.revision
     ) {
       cached = {
-        owners: discriminantOwners(def, (id) => this.shapes.get(id)),
+        owners: discriminantOwners(
+          def,
+          (id) => this.shapes.get(id),
+          (id) => this.unions.get(id),
+        ),
         shapes: this.shapes.revision,
         unions: this.unions.revision,
       };
       this.unionLiteralOwners.set(unionId, cached);
     }
-    return literalUnionArm(def, values, (id) => this.shapes.get(id), cached.owners);
+    return literalUnionArm(
+      def,
+      values,
+      (id) => this.shapes.get(id),
+      (id) => this.unions.get(id),
+      cached.owners,
+    );
   }
 
   /** Widen only the result view; identical parameter ABIs preserve closure identity. */
