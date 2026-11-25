@@ -786,6 +786,7 @@ import {
   jsonTypeMaybeUndefined,
   lowerJsonMethodCall,
   lowerJsonProperty,
+  namesJsonHook,
 } from "./builtins/json.js";
 import { lowerCryptoComposedCall, lowerCryptoModuleCall } from "./builtins/crypto.js";
 import {
@@ -4063,6 +4064,9 @@ export class Lowerer {
   }[] = [];
   /** The identity comparison check reports once, after all lowering. */
   genericIdentityCheckDone = false;
+  /** Whether any lowered source file names a toJSON member (namesJsonHook),
+   * set by collectProgram. Until then every hook is presumed possible. */
+  programNamesToJson = true;
   /** Function expressions lowered against a fixed target signature with a
    * tuple-typed `arguments` (typed-arguments.ts). */
   readonly typedArgumentsLambdas = new Set<ts.Node>();
@@ -10874,6 +10878,7 @@ export class Lowerer {
 
   collectProgram(parts: FileParts[]): void {
     collectProgram(this, parts);
+    this.programNamesToJson = parts.some(({ sf }) => namesJsonHook(sf));
     // The coverage remainder registers the declarations reachable emit
     // registered with dynamic slots (retryDeferred), so it neither reports
     // them as unreached nor blocks their uses.
@@ -13181,8 +13186,9 @@ export class Lowerer {
         this.isStdlibGlobal(e.expression.expression, "JSON")
       )
         return true;
-      // An untyped root can serialize to undefined; the result keeps it
-      // unless every use reads it as text (jsonResultTextOnly).
+      // A root can serialize to undefined, including through a retained
+      // toJSON hook not known until the physical graph is complete. Keep
+      // the optional result unless every use reads it as text.
       if (
         ts.isCallExpression(e) &&
         e.arguments.nodes.length > 0 &&
@@ -13202,8 +13208,22 @@ export class Lowerer {
         // method returns, which can be undefined too, and a checked
         // dictionary read the checker calls present can answer an absent
         // key; both keep the missing arm unless every use reads the result
-        // as text (jsonResultTextOnly).
-        if (!jsonResultTextOnly(this, e) && this.jsonStringifyMayAnswerUndefined(e)) return true;
+        // as text (jsonResultTextOnly). A container root lowers through the
+        // live runtime protocol, whose result is optional only while a
+        // retained toJSON hook can omit it (jsonContainerRootMayOmit).
+        if (!jsonResultTextOnly(this, e)) {
+          if (this.jsonStringifyMayAnswerUndefined(e)) return true;
+          const root = this.typeOf(rootNode);
+          if (
+            mapped?.kind === "dyn" ||
+            ((mapped?.kind === "record" || mapped?.kind === "array" || mapped?.kind === "union") &&
+              this.jsonContainerRootMayOmit(mapped)) ||
+            (mapped === null && (root.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) ||
+            (mapped?.kind === "object" &&
+              this.findMethodOn(this.classes.get(mapped.className) ?? null, "toJSON") !== null)
+          )
+            return true;
+        }
       }
       if (
         ts.isCallExpression(e) &&
@@ -16472,7 +16492,7 @@ export class Lowerer {
     // another union's arm, where the program can tell the copy from the
     // object is refused while a module can still fail.
     this.timedPass("refuseObservedCopies", () => refuseObservedCopies(this, functions));
-    this.timedPass("finalizeRecordLinks", () => finalizeRecordLinks(this, functions));
+    this.timedPass("finalizeRecordLinks", () => finalizeRecordLinks(this, functions, census));
     this.timedPass("finalizeGeneratorArrays", () => finalizeGeneratorArrays(this, functions));
     // The statics lookup installs before value boxing, so the function
     // values it adds to the entry module are boxed with the rest.
@@ -20085,6 +20105,23 @@ export class Lowerer {
       t,
       (id) => this.shapes.get(id),
       (id) => this.unions.get(id),
+    );
+  }
+
+  /** Whether `JSON.stringify` of a JSON-safe record, array or union root
+   * can answer undefined. Such a root is omitted only by a toJSON hook on
+   * its own physical value, which a narrowed record can retain from an
+   * object literal or class outside its declared type (record-links.ts).
+   * A program hook is named in some lowered source file (namesJsonHook),
+   * and the built-in hooks (Date, URL, Buffer) never answer undefined, so a
+   * program that names none serializes each such root to text and keeps a
+   * declared `string` result. The JSON lowering and the optional-flow
+   * analysis both ask this, so the call's type and its consumers agree. */
+  jsonContainerRootMayOmit(t: IrType): boolean {
+    return (
+      (t.kind !== "record" && t.kind !== "array" && t.kind !== "union") ||
+      !this.jsonStringifySafe(t) ||
+      this.programNamesToJson
     );
   }
 

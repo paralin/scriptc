@@ -254,6 +254,13 @@ export function lowerJsonMethodCall(
       value.type.kind === "url" ||
       value.type.kind === "dyn" ||
       value.type.kind === "bytes" ||
+      // Retained width sources are complete only after lowering. Keep the
+      // runtime's optional result until the final physical graph proves
+      // that the static writer cannot encounter an omitted root or hook.
+      ((value.type.kind === "record" ||
+        value.type.kind === "array" ||
+        value.type.kind === "union") &&
+        lowerer.jsonStringifySafe(value.type)) ||
       toJsonClass ||
       toJsonRecord ||
       isJsonStringifyDynamicType(
@@ -304,11 +311,20 @@ export function lowerJsonMethodCall(
       // A dyn root can serialize to undefined (undefined, a function, a
       // symbol). The result keeps the actual undefined unless every use
       // reads it as the text "undefined" (jsonResultTextOnly); those keep
-      // the dyn-root string ABI.
-      return (value.type.kind === "dyn" || toJsonClass || toJsonRecord) &&
-        jsonResultTextOnly(lowerer, call)
-        ? { kind: "toString", operand: raw, type: STRING, loc }
-        : { kind: "dynCheck", value: raw, type: lowerer.withUndefinedArm(STRING), loc };
+      // the dyn-root string ABI. A container root that no program hook can
+      // omit answers text, so a declared string keeps its type; the checked
+      // conversion throws rather than answer the text "undefined" if a hook
+      // installed under a computed key omits it anyway.
+      if (jsonResultTextOnly(lowerer, call))
+        return { kind: "toString", operand: raw, type: STRING, loc };
+      return {
+        kind: "dynCheck",
+        value: raw,
+        type: lowerer.jsonContainerRootMayOmit(value.type)
+          ? lowerer.withUndefinedArm(STRING)
+          : STRING,
+        loc,
+      };
     }
 
     if (!lowerer.jsonStringifySafe(value.type)) {
@@ -491,6 +507,63 @@ function lowerOptionalStringifyRoot(
     });
   }
   return { kind: "call", callee: helper, args: [value], type: resultT, loc };
+}
+
+const HOOK_NAME_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
+  ts.SyntaxKind.Identifier,
+  ts.SyntaxKind.StringLiteral,
+  ts.SyntaxKind.NoSubstitutionTemplateLiteral,
+]);
+
+/** Whether `key` is the key argument of `Object.defineProperty(o, key, …)`
+ * or `Reflect.set(o, key, …)`. */
+function installsKey(key: ts.Node, call: ts.Node): boolean {
+  return (
+    ts.isCallExpression(call) &&
+    call.arguments.nodes[1] === key &&
+    ts.isPropertyAccessExpression(call.expression) &&
+    (call.expression.name.text === "defineProperty" || call.expression.name.text === "set")
+  );
+}
+
+/** Whether a source file names a toJSON member: an identifier `toJSON`
+ * anywhere (a method, field, accessor, shorthand or member access), or the
+ * string "toJSON" as a property name, computed or element-access key, `in`
+ * operand, or the key of `Object.defineProperty(o, key, …)` or
+ * `Reflect.set(o, key, …)`. The string as data, such as an element of a list
+ * of reserved names or a `Set#has` argument, names no member.
+ * A hook installed under a key computed from data is not seen here; the
+ * container result's checked string conversion traps it (lowerJsonMethodCall). */
+export function namesJsonHook(sf: ts.SourceFile): boolean {
+  if (!ts.sourceTextIncludes(sf, "toJSON")) return false;
+  let found = false;
+  ts.walkPreorder(
+    sf,
+    (node) => {
+      if (found) return "stop";
+      if (ts.isIdentifier(node)) {
+        found = node.text === "toJSON";
+        return undefined;
+      }
+      if (!ts.isStringLiteralLike(node) || node.text !== "toJSON") return undefined;
+      const parent = node.parent;
+      found =
+        parent === undefined ||
+        ts.isPropertyAssignment(parent) ||
+        ts.isPropertyDeclaration(parent) ||
+        ts.isMethodDeclaration(parent) ||
+        ts.isPropertySignature(parent) ||
+        ts.isMethodSignatureDeclaration(parent) ||
+        ts.isAccessor(parent) ||
+        ts.isComputedPropertyName(parent) ||
+        ts.isElementAccessExpression(parent) ||
+        installsKey(node, parent) ||
+        (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.InKeyword);
+      return undefined;
+    },
+    HOOK_NAME_KINDS,
+  );
+  return found;
 }
 
 /** True when no use of a `JSON.stringify` result can tell undefined from
