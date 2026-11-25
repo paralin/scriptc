@@ -125,6 +125,20 @@ export const PROGRAM_FACTS: readonly ProgramFact[] = [
     lowererFields: ["thenablesMayBeDefined"],
   },
   {
+    name: "names-to-json-hook",
+    file: `${SRC}/frontend/lowering/builtins/json.ts`,
+    symbol: "namesJsonHook",
+    source: "syntax",
+    scope: "program",
+    setBy:
+      "a `toJSON` identifier in a lowered source file, or the string as a property name, a computed or element-access key, an `in` operand or the key of a property definition; JSON.stringify finds the hook by that name",
+    gates:
+      "the declared `string` result of JSON.stringify for a record, array or union the native serializer covers: a program that names no hook keeps it, and one that does reads a result that can be undefined",
+    narrower: "the serialized value's type and the classes and records that can reach it",
+    tracked: null,
+    lowererFields: ["programNamesToJson"],
+  },
+  {
     name: "creates-wrappers",
     file: `${SRC}/frontend/lowering/primitive-wrappers.ts`,
     symbol: "programCreatesWrappers",
@@ -878,6 +892,12 @@ const decides = (site: string, count: number, fact: string): ProgramScan =>
   scan(site, count, "fact", "", fact);
 
 export const PROGRAM_SCANS: readonly ProgramScan[] = [
+  scan(
+    "frontend/lowering/builtins/json.ts#namesJsonHook",
+    1,
+    "prefilter",
+    "a file that names a `toJSON` member has to spell `toJSON`; the walk behind it decides from the syntax tree whether an identifier or a property key has that name (names-to-json-hook)",
+  ),
   scan(
     "frontend/lowering/lower-calls.ts#membersWithReceiverReadingValues",
     1,
