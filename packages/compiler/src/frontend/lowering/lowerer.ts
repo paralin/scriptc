@@ -13181,8 +13181,9 @@ export class Lowerer {
         this.isStdlibGlobal(e.expression.expression, "JSON")
       )
         return true;
-      // An untyped root can serialize to undefined; the result keeps it
-      // unless every use reads it as text (jsonResultTextOnly).
+      // A root can serialize to undefined, including through a retained
+      // toJSON hook not known until the physical graph is complete. Keep
+      // the optional result unless every use reads it as text.
       if (
         ts.isCallExpression(e) &&
         e.arguments.nodes.length > 0 &&
@@ -13202,8 +13203,24 @@ export class Lowerer {
         // method returns, which can be undefined too, and a checked
         // dictionary read the checker calls present can answer an absent
         // key; both keep the missing arm unless every use reads the result
-        // as text (jsonResultTextOnly).
-        if (!jsonResultTextOnly(this, e) && this.jsonStringifyMayAnswerUndefined(e)) return true;
+        // as text (jsonResultTextOnly). A container root lowers through the
+        // live runtime protocol, whose result is an optional string, because
+        // a narrowed record can retain class-valued sources outside its
+        // declared JSON domain.
+        if (!jsonResultTextOnly(this, e)) {
+          if (this.jsonStringifyMayAnswerUndefined(e)) return true;
+          const root = this.typeOf(rootNode);
+          if (
+            mapped?.kind === "dyn" ||
+            mapped?.kind === "record" ||
+            mapped?.kind === "array" ||
+            mapped?.kind === "union" ||
+            (mapped === null && (root.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) ||
+            (mapped?.kind === "object" &&
+              this.findMethodOn(this.classes.get(mapped.className) ?? null, "toJSON") !== null)
+          )
+            return true;
+        }
       }
       if (
         ts.isCallExpression(e) &&
@@ -16472,7 +16489,7 @@ export class Lowerer {
     // another union's arm, where the program can tell the copy from the
     // object is refused while a module can still fail.
     this.timedPass("refuseObservedCopies", () => refuseObservedCopies(this, functions));
-    this.timedPass("finalizeRecordLinks", () => finalizeRecordLinks(this, functions));
+    this.timedPass("finalizeRecordLinks", () => finalizeRecordLinks(this, functions, census));
     this.timedPass("finalizeGeneratorArrays", () => finalizeGeneratorArrays(this, functions));
     // The statics lookup installs before value boxing, so the function
     // values it adds to the entry module are boxed with the rest.
