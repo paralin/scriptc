@@ -59,6 +59,8 @@ export function withLibraryRuntimeFlavors(matrix) {
     // value calls scr_dyn_class_test_prototype, so the library flavors carry
     // the same optional unit the executable flavors compile.
     "scr_dyn_class_test.c",
+    // Text codecs crossing untyped slots keep the same records and streaming state.
+    "scr_text_codec_dyn.c",
   ]);
   const libraryUnits = [
     ...matrix.runtime_units.filter(

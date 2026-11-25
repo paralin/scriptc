@@ -2728,6 +2728,7 @@ function libraryNativeFeatures(mod: IrModule, backend: "llvm"): EarlyLibraryNati
   out.x509 = features.x509;
   out.copying = features.copying;
   out.textDecoderLegacy = features.legacyTextDecoder;
+  out.textCodecDyn = features.textCodecDyn;
   out.bigintBytes = features.bigintBytes;
   out.dynInvoke = features.dynInvoke;
   if (features.recordSourceGet) out.recordSourceGet = true;

@@ -41,6 +41,7 @@ export function libraryArchiveFeatures(options: LibArchiveOptions): NativeLinkFe
     // SCR_GLOBAL_HOST_ABSENT build of the builtin lookup unit.
     ...(options.hostAbsentGlobals === true ? { hostAbsentGlobals: true } : {}),
     ...(options.recordSourceGet === true ? { recordSourceGet: true } : {}),
+    ...(options.declAdopt === true ? { declAdopt: true } : {}),
     ...(options.arrJoinStr === true ? { arrJoinStr: true } : {}),
     // A checked cast of a dynamic value adopts the object through
     // scr_decl_adopt.c, and an instanceof on one walks the prototype through
@@ -77,7 +78,7 @@ export function libraryArchiveFeatures(options: LibArchiveOptions): NativeLinkFe
     dnsPromises: false,
     dnsResolve: false,
     dgramDyn: false,
-    textCodecDyn: false,
+    textCodecDyn: options.textCodecDyn ?? false,
     watch: false,
     watchFile: false,
     watchEvents: false,
