@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { compile } from "../src/index.js";
 import { funcOf, F64, STRING, UNDEFINED_T } from "../src/ir/ir.js";
 import type { IrType } from "../src/ir/ir.js";
-import { UnionRegistry, withUndefinedArm } from "../src/frontend/type-mapper.js";
+import { ShapeRegistry, UnionRegistry, withUndefinedArm } from "../src/frontend/type-mapper.js";
 
 /** Compiles `source` to IR in a scratch package. */
 async function compileSource(source: string) {
@@ -79,7 +79,7 @@ console.log(typeof direct.value);
 // over a function type takes a unit arm, a function that is not the promise's
 // payload does not.
 test("a unit arm joins a function payload beside its promise", () => {
-  const unions = new UnionRegistry();
+  const unions = new UnionRegistry(new ShapeRegistry());
   const callback = funcOf([], STRING);
   const maybePromise = (inner: IrType): IrType => ({
     kind: "union",

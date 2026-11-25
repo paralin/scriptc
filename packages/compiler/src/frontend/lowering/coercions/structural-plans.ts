@@ -182,6 +182,7 @@ function widthLiftPlanUncached(lowerer: Lowerer, src: IrType, dst: IrType): Widt
               from,
               to,
               (id) => lowerer.shapes.get(id),
+              (id) => lowerer.unions.get(id),
               (s, d) => armWidthLift(lowerer, s, d),
               new Set(trappable),
             ) !== null
@@ -206,7 +207,15 @@ function widthLiftPlanUncached(lowerer: Lowerer, src: IrType, dst: IrType): Widt
     }
     if (tag >= 0) {
       const shape = src.kind === "record" ? lowerer.shapes.get(src.shapeId) : undefined;
-      if (shape && planRecordUnionWrap(shape, def, (id) => lowerer.shapes.get(id)))
+      if (
+        shape &&
+        planRecordUnionWrap(
+          shape,
+          def,
+          (id) => lowerer.shapes.get(id),
+          (id) => lowerer.unions.get(id),
+        )
+      )
         return { how: "discriminantWrap" };
       if (shape && needsDiscriminantRoute(lowerer, shape, def, tag))
         return { how: "discriminantRoute" };
@@ -585,6 +594,7 @@ function canDiscriminantRoute(lowerer: Lowerer, source: IrRecordShape, def: IrUn
         source,
         def,
         (id) => lowerer.shapes.get(id),
+        (id) => lowerer.unions.get(id),
         (from, to) => lowerer.widthLiftPlan(from, to),
       ) !== null
     );
@@ -609,7 +619,10 @@ function needsDiscriminantRoute(
   if (!discriminant || shape.tuple || shape.indexValue || shapeHasAccessorSlots(shape))
     return false;
   const shapeOf = (id: string): IrRecordShape | undefined => lowerer.shapes.get(id);
-  if (!discriminantField(shape, discriminant.field) || discriminantOwners(def, shapeOf) === null)
+  if (
+    !discriminantField(shape, discriminant.field) ||
+    discriminantOwners(def, shapeOf, (id) => lowerer.unions.get(id)) === null
+  )
     return false;
   const ruKey = `ru:${shape.id}:${def.id}`;
   const sourceType: IrType = { kind: "record", shapeId: shape.id };

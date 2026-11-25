@@ -41,6 +41,7 @@ import {
   isSupportedSetElem,
   iterableArmsElem,
   isUnitType,
+  hasUnitOnlyDiscriminant,
   mapOf,
   NULL_T,
   PROCSTREAM_T,
@@ -1309,6 +1310,8 @@ export function checkerTypeDescription(
  * discriminator contract. An arm's index in that list IS its runtime tag.
  * Owned by the Lowerer; threaded through mapType like ShapeRegistry. */
 export class UnionRegistry {
+  constructor(private readonly shapes: ShapeRegistry) {}
+
   /** Existing arm/discriminator contracts change when a placeholder closes. */
   revision = 0;
   /** Each union id with a second hash of its key (keyedHelperName). */
@@ -1586,7 +1589,15 @@ export class UnionRegistry {
 
   /** An exact arm transformation keeps the source's semantic variants. */
   transform(source: IrUnionDef, arms: IrType[]): string {
-    return this.intern(arms, remapUnionDiscriminant(source, arms));
+    return this.intern(
+      arms,
+      remapUnionDiscriminant(
+        source,
+        arms,
+        (id) => this.shapes.get(id),
+        (id) => this.get(id),
+      ),
+    );
   }
 
   get(unionId: string): IrUnionDef | undefined {
@@ -8844,7 +8855,12 @@ function mapTypeInner(type: ts.Type, ctx: TypeMapperCtx): IrType | null {
       const discriminant =
         unionDiscriminant(recordParts, mergedArms, ctx) ??
         (substitutedUnions.length === 1
-          ? remapUnionDiscriminant(substitutedUnions[0]!, mergedArms)
+          ? remapUnionDiscriminant(
+              substitutedUnions[0]!,
+              mergedArms,
+              (id) => ctx.shapes.get(id),
+              (id) => unions.get(id),
+            )
           : undefined);
       if (unions.recursivePending(widened)) {
         // The knot closed through this union. A frame that resolved
@@ -9500,7 +9516,8 @@ function mapCallSignature(sig: ts.Signature, ctx: TypeMapperCtx): IrType | null 
  * makes a later switch on kind read fields outside the allocated object.
  *
  * Require one common, required data property with finite literal values.
- * Values may repeat within a single storage arm (several variants share a
+ * Unit-only fields retain their finite value set in their ABI. Scalar
+ * values may repeat within a single storage arm (several variants share a
  * shape), but never select different arms. Non-record arms keep their
  * ordinary kind checks. Types without an unambiguous discriminator retain
  * their structural boundary behavior. */
@@ -9529,6 +9546,14 @@ function unionDiscriminant(
         complete = false;
         break;
       }
+      if (
+        hasUnitOnlyDiscriminant(
+          ctx.shapes.get(part.mapped.shapeId),
+          ts.symbolName(candidate),
+          (id) => ctx.unions.get(id),
+        )
+      )
+        continue;
       const values = literalValues(checker.getTypeOfSymbol(prop));
       if (!values) {
         complete = false;
@@ -9549,7 +9574,7 @@ function unionDiscriminant(
       if (!complete) break;
       byTag.set(tag, grouped);
     }
-    if (complete) {
+    if (complete && byTag.size > 0) {
       const cases = [...byTag]
         .sort(([a], [b]) => a - b)
         .map(([tag, values]) => ({
@@ -9562,14 +9587,23 @@ function unionDiscriminant(
                 : 0,
           ),
         }));
-      // Every record arm must own a case. A generic instantiation can add
+      // Every record arm must own a case, or hold only units in the field and
+      // so match no case. A generic instantiation can add
       // record arms the mapped parts do not cover (the type parameter's
       // instantiation beside the substituted union's arms): a discriminant
       // over the covered arms alone cannot dispatch the others, and the
       // union keeps its structural boundary behavior instead.
       const covered = new Set(cases.map((entry) => entry.tag));
       for (let tag = 0; tag < arms.length; tag++) {
-        if (arms[tag]!.kind === "record" && !covered.has(tag)) return undefined;
+        const arm = arms[tag]!;
+        if (
+          arm.kind === "record" &&
+          !covered.has(tag) &&
+          !hasUnitOnlyDiscriminant(ctx.shapes.get(arm.shapeId), ts.symbolName(candidate), (id) =>
+            ctx.unions.get(id),
+          )
+        )
+          return undefined;
       }
       return { field: ts.symbolName(candidate), cases };
     }
