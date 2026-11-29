@@ -517,7 +517,17 @@ export function voidizedCallback(lowerer: Lowerer, cb: IrExpr, loc: SrcLoc): IrE
  * cb(err), 'drop', getConnections): a dyn function value as is, or a
  * typed function boxed with per-argument checks. */
 function lowerSocketDynListener(lowerer: Lowerer, node: ts.Expression, what: string): IrExpr {
-  const cb = lowerer.lowerExpr(node);
+  return boxSocketListener(lowerer, lowerer.lowerExpr(node), node, what);
+}
+
+/** `cb`, the lowered listener `node`, as the checked-dynamic value a dyn
+ * listener registration takes. */
+function boxSocketListener(
+  lowerer: Lowerer,
+  cb: IrExpr,
+  node: ts.Expression,
+  what: string,
+): IrExpr {
   if (cb.type.kind === "dyn") return cb;
   if (
     cb.type.kind === "func" &&
@@ -3690,10 +3700,27 @@ function lowerNetSocketMethodCall(
         type: NETSOCKET_T,
         loc,
       });
-      const dataNode = args.length === 2 ? args[0]! : null;
+      // JavaScript evaluates every argument before the writer validates
+      // the chunk, so the data and the callback each land in a local, in
+      // order and once, ahead of the write and the registration.
+      const hold = (label: string, value: IrExpr): IrExpr => {
+        const local = lowerer.declareHiddenLocal(label, value.type);
+        stmts.push({ kind: "varDecl", localId: local.id, init: value, loc });
+        return { kind: "varRef", localId: local.id, type: value.type, loc };
+      };
+      const heldData = args.length === 2 ? hold("%sockCbData", lowerer.lowerExpr(args[0]!)) : null;
+      const lowered = lowerer.lowerExpr(last);
+      const plain =
+        lowered.type.kind === "func" &&
+        lowered.type.params.length === 0 &&
+        lowered.type.ret.kind === "void";
+      const cb = hold(
+        "%sockCbFn",
+        plain ? lowered : boxSocketListener(lowerer, lowered, last, `${name} callbacks`),
+      );
       let main: IrExpr = resultOf("net.sockEnd", [receiver()]);
-      if (dataNode !== null) {
-        const data = normalizeWriterData(lowerer, lowerer.lowerExpr(dataNode), name);
+      if (heldData !== null) {
+        const data = normalizeWriterData(lowerer, heldData, name);
         const fn: IrLibFn | null =
           data.type.kind === "string"
             ? name === "write"
@@ -3711,31 +3738,25 @@ function lowerNetSocketMethodCall(
         if (fn === null) {
           lowerer.noLowering(
             `${name} of '${lowerer.fmt(data.type)}' data`,
-            dataNode,
+            args[0]!,
             NARROW_DATA_HINT,
           );
         }
         main = resultOf(fn, [receiver(), data]);
       }
-      const cb = lowerer.lowerExpr(last);
-      let register: IrExpr;
-      if (cb.type.kind === "func" && cb.type.params.length === 0 && cb.type.ret.kind === "void") {
-        register = {
-          kind: "libCall",
-          fn: name === "write" ? "net.sockOnWriteFlush" : "net.sockOnFinish",
-          args: [receiver(), cb],
-          type: VOID,
-          loc,
-        };
-      } else {
-        register = {
-          kind: "libCall",
-          fn: name === "write" ? "net.sockOnWriteFlushDyn" : "net.sockOnFinishDyn",
-          args: [receiver(), lowerSocketDynListener(lowerer, last, `${name} callbacks`)],
-          type: VOID,
-          loc,
-        };
-      }
+      const register: IrExpr = {
+        kind: "libCall",
+        fn: plain
+          ? name === "write"
+            ? "net.sockOnWriteFlush"
+            : "net.sockOnFinish"
+          : name === "write"
+            ? "net.sockOnWriteFlushDyn"
+            : "net.sockOnFinishDyn",
+        args: [receiver(), cb],
+        type: VOID,
+        loc,
+      };
       if (name === "write") {
         // write(data, cb): the data is written, the callback registered,
         // and the backpressure answer is the value.

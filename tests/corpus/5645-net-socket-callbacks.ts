@@ -14,6 +14,14 @@ function chunk(value: unknown): string {
   chunkReads++;
   return JSON.stringify(value);
 }
+// A callback expression runs before the writer validates its chunk, as
+// every argument does in JavaScript.
+let factoryCalls = 0;
+function callbackFactory(label: string): () => void {
+  factoryCalls++;
+  events.push(`${label} factory`);
+  return () => events.push(`${label} callback ran`);
+}
 function nullChunk(): string | null {
   chunkReads++;
   return null;
@@ -59,6 +67,7 @@ server.listen(0, "127.0.0.1", () => {
     events.push("connect");
     attemptWrite(() => c.write(chunk(undefined)));
     attemptWrite(() => c.write(chunk(undefined), () => events.push("invalid callback ran")));
+    attemptWrite(() => c.write(chunk(undefined), callbackFactory("invalid write")));
     c.write(chunk("ping"), (err?: Error | null) => events.push(`write callback ${err === null}`));
     events.push(`setKeepAlive chains ${c.setKeepAlive(true, 1000) === c}`);
   });
@@ -94,6 +103,7 @@ server.listen(0, "127.0.0.1", () => {
           console.log(serverEvents.join("\n"));
           console.log(events.join("\n"));
           console.log("chunk evaluations", chunkReads);
+          console.log("callback factory calls", factoryCalls);
         });
       });
     });
