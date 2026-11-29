@@ -17224,21 +17224,6 @@ ScrStr *scr_date_object_to_string(void *date) {
   return scr_date_text(((ScrDate *)date)->ms, SCR_DATE_TEXT_FULL);
 }
 
-/* Array.prototype.join over Date objects: each element's String() text,
- * holes empty. Both borrowed; +1. */
-ScrStr *scr_date_arr_join(ScrArr *dates, const ScrStr *sep) {
-  ScrJsonBuf b;
-  scr_jb_init(&b);
-  double len = scr_arr_len(dates);
-  for (double i = 0; i < len; i++) {
-    if (i > 0) scr_jb_put_str(&b, sep);
-    if (scr_arr_state(dates, i) != 1) continue;
-    ScrStr *text = scr_date_object_to_string(scr_arr_peek_ref(dates, i));
-    scr_jb_put_str(&b, text);
-    scr_str_release(text);
-  }
-  return scr_jb_finish(&b);
-}
 ScrStr *scr_date_to_date_string(double ms) { return scr_date_text(ms, SCR_DATE_TEXT_DATE); }
 ScrStr *scr_date_to_time_string(double ms) { return scr_date_text(ms, SCR_DATE_TEXT_TIME); }
 

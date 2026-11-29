@@ -1102,13 +1102,13 @@ export class LlWalkers {
           case "string":
             this.putScrStr(B, buf, this.unionPeek(B, u, unionId));
             break;
-          case "date": {
-            host.declare(`declare ptr @scr_date_object_to_string(ptr)`);
+          case "date":
+          case "bigint": {
+            const fn = arm.kind === "date" ? "scr_date_object_to_string" : "scr_bigint_to_decimal";
+            host.declare(`declare ptr @${fn}(ptr)`);
             host.declare(`declare void @scr_str_release(ptr)`);
             const text = B.tmp();
-            B.line(
-              `${text} = call ptr @scr_date_object_to_string(ptr ${this.unionPeek(B, u, unionId)})`,
-            );
+            B.line(`${text} = call ptr @${fn}(ptr ${this.unionPeek(B, u, unionId)})`);
             this.putScrStr(B, buf, text);
             B.line(`call void @scr_str_release(ptr ${text})`);
             break;

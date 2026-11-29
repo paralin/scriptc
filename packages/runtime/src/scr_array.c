@@ -6074,6 +6074,41 @@ ScrStr *scr_arr_join(ScrArr *a, ScrStr *sep) {
   return out;
 }
 
+/* Array.prototype.join over reference elements whose String() runs no user
+ * code (Dates, bigints): `text` answers each value element's text (+1).
+ * Holes join empty, and a foreign element joins as its ToString, as in
+ * scr_arr_join, whose length rule this shares. Both borrowed; +1. */
+ScrStr *scr_arr_join_by_text(ScrArr *a, const ScrStr *sep, ScrStr *(*text)(void *)) {
+  if (a->elem != SCR_ELEM_REF) scr_trap("scriptc: invalid text array join\n");
+  ScrStr *out = scr_str_alloc_raw(0, 64);
+  bool lead_low = scr_wtf8_any() && a->len > 1 && scr_wtf8_low_at(sep->data);
+  size_t length = a->len;
+  for (size_t i = 0; i < length; i++) {
+    if (i > 0) scr_join_append(&out, sep->data, sep->len);
+    if (i >= a->len) continue;
+    uint64_t slot;
+    uint8_t state = scr_arr_state_at(a, i, &slot);
+    ScrStr *piece;
+    if (state == SCR_ARR_VALUE) {
+      piece = text(scr_slot_to_ptr(slot));
+    } else if (state == SCR_ARR_FOREIGN) {
+      ScrDyn *value = scr_slot_to_ptr(slot);
+      if (value->kind == SCR_DYN_UNDEF || value->kind == SCR_DYN_NULL) continue;
+      scr_dyn_retain(value);
+      piece = scr_arr_foreign_conversions()->to_string(value);
+      scr_dyn_release(value);
+    } else {
+      continue;
+    }
+    if (!piece) break;
+    scr_join_append(&out, piece->data, piece->len);
+    scr_str_release(piece);
+  }
+  out->data[out->len] = '\0';
+  if (lead_low) scr_str_fuse_surrogates(out);
+  return out;
+}
+
 /* String.raw over the template's raw literals and PRE-STRINGIFIED
  * substitutions (the frontend applies the static ToString per value):
  * raw[0] sub[0] raw[1] sub[1] ... — substitutions beyond raw.len-1 drop,
