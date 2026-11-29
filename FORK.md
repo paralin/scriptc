@@ -36,6 +36,8 @@ fork's GitHub releases until upstream ships the fixes.
 | `library-checked-runtime`          | Library archives retain boxed codecs and declaration adoption | not sent |
 | `optional-network-writer-chunks`   | Network writers normalize optional string and byte chunks | not sent |
 | `checked-class-union-routes`       | JS union boundaries test subclasses stored through base arms | not sent |
+| `array-join-bigint`                 | `join` prints bigint elements as their decimal text      | not sent |
+| `socket-callback-order`             | Socket write and end evaluate the callback before validating the chunk; based on `optional-network-writer-chunks` | not sent |
 | `fix/owned-process-heap-20261125`   | Owned compiler builds collect under heap pressure and keep separate CLI budgets | fork only |
 
 The `library-checked-runtime` handoff includes the existing library adoption
