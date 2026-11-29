@@ -47,6 +47,7 @@ double scr_bigint_cmp_f64(ScrBigInt *a, ScrBigInt *b); /* -1, 0, 1 */
 double scr_bigint_cmp_number(ScrBigInt *a, double b); /* -1, 0, 1; 2 = NaN */
 bool scr_bigint_truthy(ScrBigInt *value);
 ScrStr *scr_bigint_to_string(ScrBigInt *value, double radix); /* +1 or throws */
+ScrStr *scr_bigint_to_decimal(void *value); /* String(value), +1 */
 ScrStr *scr_bigint_inspect(ScrBigInt *value); /* decimal plus trailing n; +1 */
 double scr_bigint_to_f64(ScrBigInt *value);
 ScrBigInt *scr_bigint_as_uint_n(double bits, ScrBigInt *value);

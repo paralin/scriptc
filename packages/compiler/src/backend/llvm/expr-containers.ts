@@ -1015,10 +1015,15 @@ export function emitArrIntrinsic(
         B.line(`${t} = call ptr @${helper}(ptr ${r.name}, ptr ${sep.name})`);
         return host.own({ name: t, type: e.type });
       }
-      if (elem.kind === "date") {
-        host.declare(`declare ptr @scr_date_arr_join(ptr, ptr)`);
+      if (elem.kind === "date" || elem.kind === "bigint") {
+        // Dates and bigints join their String() text, which runs no user code.
+        const text = elem.kind === "date" ? "scr_date_object_to_string" : "scr_bigint_to_decimal";
+        host.declare(`declare ptr @scr_arr_join_by_text(ptr, ptr, ptr)`);
+        host.declare(`declare ptr @${text}(ptr)`);
         const t = B.tmp();
-        B.line(`${t} = call ptr @scr_date_arr_join(ptr ${r.name}, ptr ${sep.name})`);
+        B.line(
+          `${t} = call ptr @scr_arr_join_by_text(ptr ${r.name}, ptr ${sep.name}, ptr @${text})`,
+        );
         return host.own({ name: t, type: e.type });
       }
       // String elements have the typed entry (scr_arr_join_str.c, linked by

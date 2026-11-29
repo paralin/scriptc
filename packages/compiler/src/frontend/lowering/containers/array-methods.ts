@@ -1580,6 +1580,7 @@ export function lowerArrayMethodCall(
             a.kind === "string" ||
             a.kind === "bool" ||
             a.kind === "date" ||
+            a.kind === "bigint" ||
             isUnitType(a),
         ) ??
         false);
@@ -1588,12 +1589,13 @@ export function lowerArrayMethodCall(
       elem.kind !== "string" &&
       elem.kind !== "bool" &&
       elem.kind !== "date" &&
+      elem.kind !== "bigint" &&
       !joinableUnion
     ) {
       lowerer.unsupported(
         "SC1090",
         call,
-        "'.join()' on arrays of this element type (number, string, boolean and Date arrays join — unions of those with undefined/null arms too, the units printing empty like JS)",
+        "'.join()' on arrays of this element type (number, string, boolean, bigint and Date arrays join — unions of those with undefined/null arms too, the units printing empty like JS)",
       );
     }
     const receiver = lowerer.lowerExpr(access.expression);

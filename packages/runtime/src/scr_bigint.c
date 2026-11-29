@@ -1557,6 +1557,10 @@ SCR_COLD static char *bi_emit_dc(char *end, const bi_limb *x, size_t n, const bi
   return start;
 }
 
+/* String() of a bigint (ScrBigInt *), the text callback of bigint array
+ * joins. +1. */
+ScrStr *scr_bigint_to_decimal(void *value) { return scr_bigint_to_string(value, 10); }
+
 ScrStr *scr_bigint_to_string(ScrBigInt *v, double radix_value) {
   /* ToIntegerOrInfinity: 2.5 is radix 2, NaN is 0. */
   double whole = isnan(radix_value) ? 0 : trunc(radix_value);

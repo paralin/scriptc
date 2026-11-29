@@ -26,14 +26,14 @@ tuples.ts:25:15 - error SC1090: spreading a variable-length value into a fixed t
      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   26 | 
 
-tuples.ts:29:13 - error SC1090: '.join()' on arrays of this element type (number, string, boolean and Date arrays join — unions of those with undefined/null arms too, the units printing empty like JS) is not supported yet
+tuples.ts:29:13 - error SC1090: '.join()' on arrays of this element type (number, string, boolean, bigint and Date arrays join — unions of those with undefined/null arms too, the units printing empty like JS) is not supported yet
 
   28 | const recs: { id: number }[] = [{ id: 1 }];
   29 | console.log(recs.join(","));
      |             ^~~~~~~~~~~~~~
   30 | const tuples: [string, string][] = [["k", "v"]];
 
-tuples.ts:31:13 - error SC1090: '.join()' on arrays of this element type (number, string, boolean and Date arrays join — unions of those with undefined/null arms too, the units printing empty like JS) is not supported yet
+tuples.ts:31:13 - error SC1090: '.join()' on arrays of this element type (number, string, boolean, bigint and Date arrays join — unions of those with undefined/null arms too, the units printing empty like JS) is not supported yet
 
   30 | const tuples: [string, string][] = [["k", "v"]];
   31 | console.log(tuples.join(";"));

@@ -872,6 +872,10 @@ bool scr_arr_includes_ref(ScrArr *a, void *v);
  * verbatim — with sep between. f64/bool/str element kinds only (the
  * compiler rejects the rest). Borrows both args; returns +1. */
 ScrStr *scr_arr_join(ScrArr *a, ScrStr *sep);
+/* Array.prototype.join over reference elements whose String() runs no user
+ * code (Dates, bigints); `text` answers each element's text (+1). Both
+ * borrowed; +1. */
+ScrStr *scr_arr_join_by_text(ScrArr *a, const ScrStr *sep, ScrStr *(*text)(void *));
 /* join(sep) where the compiler knows the elements are strings
  * (scr_arr_join_str.c, an optional unit): a hole-free string array is sized
  * and copied in two passes, and every other array goes to scr_arr_join.
