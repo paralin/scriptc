@@ -2688,6 +2688,7 @@ function validateFunction(
           elem.kind !== "string" &&
           elem.kind !== "bool" &&
           elem.kind !== "date" &&
+          elem.kind !== "bigint" &&
           !(
             elem.kind === "union" &&
             (unions
@@ -2698,6 +2699,7 @@ function validateFunction(
                   a.kind === "string" ||
                   a.kind === "bool" ||
                   a.kind === "date" ||
+                  a.kind === "bigint" ||
                   isUnitType(a),
               ) ??
               false)

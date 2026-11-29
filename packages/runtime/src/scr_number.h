@@ -179,11 +179,8 @@ double scr_date_get_timezone_offset(double ms);
 ScrStr *scr_date_to_string(double ms);
 ScrStr *scr_date_to_date_string(double ms);
 ScrStr *scr_date_to_time_string(double ms);
-/* String() of a Date object (ScrDate *), and Array.prototype.join over an
- * array of Date objects (holes empty). +1. */
+/* String() of a Date object (ScrDate *). +1. */
 ScrStr *scr_date_object_to_string(void *date);
-struct ScrArr;
-ScrStr *scr_date_arr_join(struct ScrArr *dates, const ScrStr *sep);
 /* The long time zone name Node prints after the GMT offset for the host
  * zone at time value `ms`; `isdst` is tm_isdst at `ms`, or -1 when not
  * known. Borrowed; valid until the next call on the same thread. */
