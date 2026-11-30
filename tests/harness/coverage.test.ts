@@ -138,14 +138,21 @@ test("divergences report as warnings, never as blockers", async () => {
 test("record width copies report at every storing site", async () => {
   const { coverage } = analyze(fixture("width-copies.ts"));
   expect(coverage.diagnostics).toEqual([]);
-  // Two sites still copy: a parameter whose type adds an optional property,
-  // and an array element store (a collection holds the record by value).
+  // Four sites still copy: a parameter whose type adds an optional
+  // property, an array element store (a collection holds the record by
+  // value), and an interface and a class method argument whose parameter is
+  // a narrower layout.
   // The empty record type has no field to copy into, so its binding holds
   // the object itself and `===` is true, as under Node. The narrower
   // parameter, the later assignment and the assertions keep one object: the
   // narrower name is a view of the original record, so their writes reach it
   // (as do the views at the end of the fixture).
-  expect((coverage.divergences ?? []).map((d) => d.code)).toEqual(["SC6001", "SC6001"]);
+  expect((coverage.divergences ?? []).map((d) => d.code)).toEqual([
+    "SC6001",
+    "SC6001",
+    "SC6001",
+    "SC6001",
+  ]);
   await expect(report(fixture("width-copies.ts"))).toMatchFileSnapshot(
     "__snapshots__/coverage-width-copies.txt",
   );
