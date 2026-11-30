@@ -63,3 +63,21 @@ unknownField.text = "c";
 console.log((blocks[0] as TextBlock).text);
 const unknownView = blocks[0] as { type: unknown; text: unknown };
 unknownView.text = "d";
+
+// A record passed to a method is copied as it is for a function, whether an
+// interface or a class declares the method.
+interface Renamer {
+  rename(target: Noted): void;
+}
+const renamer: Renamer = {
+  rename(target: Noted): void {
+    target.label = "renamed";
+  },
+};
+renamer.rename(tagged);
+class Relabeler {
+  relabel(target: Noted): void {
+    target.label = "relabeled";
+  }
+}
+new Relabeler().relabel(tagged);

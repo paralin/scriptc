@@ -99,15 +99,22 @@ test("divergences report as warnings, never as blockers", async () => {
 test("record width copies report at every storing site", async () => {
   const { coverage } = analyze(fixture("width-copies.ts"));
   expect(coverage.diagnostics).toEqual([]);
-  // Three sites copy: a parameter that adds an optional property, a later
-  // assignment, and an array element. The empty record type has no field to
+  // Five sites copy: a parameter that adds an optional property, a later
+  // assignment, an array element, and an interface and a class method
+  // argument. The empty record type has no field to
   // copy into, so its binding holds the object itself and `===` is true, as
   // under Node. The assertions report nothing either: `tagged as Labeled`
   // and the union arm `blocks[0] as { text: string }` name only members the
   // value itself stores, so the binding keeps the value's storage and its
   // writes reach that object (as do the unknown-only views at the end of the
   // fixture).
-  expect((coverage.divergences ?? []).map((d) => d.code)).toEqual(["SC6001", "SC6001", "SC6001"]);
+  expect((coverage.divergences ?? []).map((d) => d.code)).toEqual([
+    "SC6001",
+    "SC6001",
+    "SC6001",
+    "SC6001",
+    "SC6001",
+  ]);
   await expect(report(fixture("width-copies.ts"))).toMatchFileSnapshot(
     "__snapshots__/coverage-width-copies.txt",
   );
