@@ -169,3 +169,83 @@ console.log(shape.area(), make().area());
 `);
   expect(intactTests(mod)["Shape"]?.body).toBe("false");
 });
+
+/** The functions that install the static table of `className`. */
+function staticInstalls(mod: IrModule, className: string): string[] {
+  return mod.functions
+    .filter((fn) =>
+      expressions(fn).some(
+        (e) => e.kind === "call" && e.callee === `%dyn.class.statics.${className}`,
+      ),
+    )
+    .map((fn) => fn.name);
+}
+
+/** The untyped read can name `total`, which Tally makes a method's name too. */
+const untypedRead = `
+class Tally {
+  total(): number { return 1; }
+}
+new Tally().total();
+function get(target: any, key: string): unknown {
+  return target[key];
+}
+get({ total: 1 }, "total");
+`;
+
+test("a getter named like a method elsewhere leaves the family's prototypes uncreated", async () => {
+  const mod = await lower(`
+class Meter {
+  private sum = 0;
+  get total(): number { return this.sum; }
+  add(n: number): number { this.sum += n; return this.sum; }
+}
+class Trip extends Meter {
+  legs(): number { return 3; }
+}
+${untypedWrite}
+${untypedRead}
+const trip = new Trip();
+get(trip, "total");
+console.log(trip.add(1), trip.legs());
+`);
+  // The static tables come with the prototypes, so the program's start asks
+  // for neither and its calls stay direct.
+  for (const name of ["Meter", "Trip"])
+    expect(staticInstalls(mod, name)).toEqual([`%prototype.data.${name}`]);
+  expect(intactTests(mod)["Meter"]?.body).toBe("!%g.%prototype.created.Meter");
+});
+
+test("a class value untyped code can hold gets its static table with the class", async () => {
+  const mod = await lower(`
+class Meter {
+  private sum = 0;
+  get total(): number { return this.sum; }
+  add(n: number): number { this.sum += n; return this.sum; }
+  static zero(): number { return 0; }
+}
+${untypedWrite}
+${untypedRead}
+get(new Meter(), "total");
+console.log(new Meter().add(1), get(Meter, "zero"));
+`);
+  const installs = staticInstalls(mod, "Meter");
+  expect(installs.filter((name) => !name.startsWith("%prototype.data."))).toHaveLength(1);
+});
+
+test("a class with a static property gets its table with the class", async () => {
+  const mod = await lower(`
+class Meter {
+  static made = 0;
+  get total(): number { return Meter.made; }
+  add(n: number): number { Meter.made = Meter.made + n; return Meter.made; }
+}
+${untypedWrite}
+${untypedRead}
+get(new Meter(), "total");
+console.log(new Meter().add(1));
+`);
+  expect(staticInstalls(mod, "Meter").some((name) => name.startsWith("%prototype.data."))).toBe(
+    false,
+  );
+});
