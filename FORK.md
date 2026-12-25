@@ -39,6 +39,7 @@ fork's GitHub releases until upstream ships the fixes.
 | `recursive-array-identity`          | The identity census walks a self-containing array type once | not sent |
 | `library-function-names`            | Release Wasm libraries keep their function names         | not sent |
 | `late-static-tables`                | A class reached only through its prototype gets its static table with it | not sent |
+| `divide-wasm-library`               | A WASI library is divided into partitions that compile in parallel, as an executable is | not sent |
 | `fix/owned-process-heap-20261125`   | Owned compiler builds collect under heap pressure and keep separate CLI budgets | fork only |
 
 The `library-checked-runtime` handoff includes the WASI synchronous-generator
