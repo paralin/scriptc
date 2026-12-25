@@ -134,7 +134,8 @@ export function archiveNativeLibrary(options: {
 
 export function linkNativeWasmLibrary(options: {
   toolchain: NativeToolchain;
-  programObject: string;
+  /** The program's partitions, in order. */
+  programObjects: readonly string[];
   outputPath: string;
   runtime: NativeRuntimePack;
   optimization: NativeOptimization;
@@ -148,7 +149,7 @@ export function linkNativeWasmLibrary(options: {
     "-mexec-model=reactor",
     ...executableOptimizationLinkerArgs("wasi", options.optimization),
     ...options.exports.map((name) => `-Wl,--export=${name}`),
-    options.programObject,
+    ...options.programObjects,
     ...runtime.runtimeObjects,
     ...runtime.archives,
     ...runtime.systemLibraries.map((name) => `-l${name}`),
