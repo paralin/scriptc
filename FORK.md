@@ -36,6 +36,9 @@ fork's GitHub releases until upstream ships the fixes.
 | `checked-class-union-routes`       | JS union boundaries test subclasses stored through base arms | not sent |
 | `array-join-bigint`                 | `join` prints bigint elements as their decimal text      | not sent |
 | `socket-callback-order`             | Socket write and end evaluate the callback before validating the chunk; based on `optional-network-writer-chunks` | not sent |
+| `recursive-array-identity`          | The identity census walks a self-containing array type once | not sent |
+| `library-function-names`            | Release Wasm libraries keep their function names         | not sent |
+| `late-static-tables`                | A class reached only through its prototype gets its static table with it | not sent |
 | `fix/owned-process-heap-20261125`   | Owned compiler builds collect under heap pressure and keep separate CLI budgets | fork only |
 
 The `library-checked-runtime` handoff includes the WASI synchronous-generator
