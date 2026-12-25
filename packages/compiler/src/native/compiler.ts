@@ -52,6 +52,7 @@ import {
   NativeCodegenError,
   nativePartitionPaths,
   nativeProgramPartitions,
+  wasmLibraryPartitions,
   GENERATED_DISPATCH_OPT,
 } from "../backend/native-codegen-core.js";
 import { llvmRefusalDiags } from "../backend/target-diagnostics.js";
@@ -518,9 +519,14 @@ export class NativeCompiler {
         : null;
     const split = llvm === null ? null : splitLlvmLibraryProgram(llvm);
     if (split === null) {
-      const partitions = library
-        ? 1
-        : nativeProgramPartitions(statSync(input).size, optimization === "dev");
+      const bytes = statSync(input).size;
+      const unoptimized = optimization === "dev";
+      let partitions = 1;
+      if (!library) partitions = nativeProgramPartitions(bytes, unoptimized);
+      // An archive holds one program object, whose symbols localization keeps
+      // private; a Wasm library is linked, so it can be divided.
+      else if (this.toolchain.target.platform === "wasi")
+        partitions = wasmLibraryPartitions(bytes, unoptimized);
       return this.emitObject(
         input,
         output,
@@ -1245,6 +1251,7 @@ export class NativeCompiler {
       const stagedArchive = join(stage, wasm ? "output.wasm" : "output.a");
       const localizeSymbols = libraryLocalizeSymbols(profile);
       const program = join(stage, "program" + toolchain.target.outputSuffixes.obj);
+      let programObjects = [program];
       if (options.sanitize) {
         runNativeTool(sanitizerDriver(toolchain), [
           ...sanitizerFlags(toolchain, profile.optimization),
@@ -1255,19 +1262,19 @@ export class NativeCompiler {
         ]);
         requireNativeArtifact(program);
       } else
-        this.emitProgramObject(
+        programObjects = this.emitProgramObject(
           llvmInput,
           program,
           profile.entry,
           profile.optimization,
           stage,
           true,
-        );
+        ).paths;
       timing("native-object");
       if (wasm) {
         linkNativeWasmLibrary({
           toolchain,
-          programObject: program,
+          programObjects,
           outputPath: stagedArchive,
           runtime,
           optimization: profile.optimization,

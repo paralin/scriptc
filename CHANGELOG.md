@@ -4,6 +4,8 @@ All notable changes to scriptc will be documented in this file.
 
 ## Unreleased
 
+- **Build time:**
+  - A WASI library (`scriptc build --lib` with `SCRIPTC_TARGET=wasm32-wasi`) is divided into partitions that are optimized and compiled in parallel, as an executable is. The number of partitions follows the size of the program alone, so every host divides a library the same way.
 <!-- release:start -->
 
 ## 0.6.1

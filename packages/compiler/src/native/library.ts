@@ -138,7 +138,8 @@ export function archiveNativeLibrary(options: {
  * drop both, so the DWARF is removed after the link. */
 export function linkNativeWasmLibrary(options: {
   toolchain: NativeToolchain;
-  programObject: string;
+  /** The program's partitions, in order. */
+  programObjects: readonly string[];
   outputPath: string;
   runtime: NativeRuntimePack;
   optimization: NativeOptimization;
@@ -151,7 +152,7 @@ export function linkNativeWasmLibrary(options: {
     toolchain.target.linkerTargetTriple,
     "-mexec-model=reactor",
     ...options.exports.map((name) => `-Wl,--export=${name}`),
-    options.programObject,
+    ...options.programObjects,
     ...runtime.runtimeObjects,
     ...runtime.archives,
     ...runtime.systemLibraries.map((name) => `-l${name}`),

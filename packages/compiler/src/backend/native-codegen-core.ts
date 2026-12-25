@@ -64,6 +64,12 @@ export function nativeProgramPartitions(
   return Math.min(MAX_PROGRAM_PARTITIONS, 2 ** Math.ceil(Math.log2(required)));
 }
 
+/** The partitions a Wasm library's module is divided into. Its size alone
+ * decides them, so every host builds the same library from the same source. */
+export function wasmLibraryPartitions(llvmBytes: number, unoptimized = false): number {
+  return nativeProgramPartitions(llvmBytes, unoptimized, 1);
+}
+
 /** The memory the code generation of one build may use, as a share of what
  * the host reports available. The rest belongs to the compiler, the checker
  * and the rest of the machine. */
