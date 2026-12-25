@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -11,7 +11,8 @@ import { isZigDriver, type CcDriver } from "./native/driver.js";
 import { localizeLibraryObjects } from "./native/object-merge.js";
 import { type LibArchiveOptions } from "./native/contracts.js";
 import { loadRuntimePack, RuntimePackError, stageRuntimePackArtifacts } from "./runtime-pack.js";
-import { executableOptimizationLinkerArgs, type NativeTargetSpec } from "./targets.js";
+import type { NativeTargetSpec } from "./targets.js";
+import { withoutWasmDebugSections } from "./wasm-sections.js";
 
 const run = promisify(execFile);
 
@@ -152,13 +153,16 @@ export async function compilePackedLibrary(
           "-target",
           target.linkerTargetTriple,
           "-mexec-model=reactor",
-          ...executableOptimizationLinkerArgs(target.platform, optimization),
           ...wasmExports.map((name) => `-Wl,--export=${name}`),
         ],
         dependencyPaths: selection.dependencyPaths,
         programObjectDependencies: [],
         runtimePack: selection,
       });
+
+      // Keep the function names, as linkNativeWasmLibrary does.
+      if (optimization !== "dev")
+        await writeFile(options.outPath, withoutWasmDebugSections(await readFile(options.outPath)));
     } finally {
       await rm(buildDir, { recursive: true, force: true });
     }

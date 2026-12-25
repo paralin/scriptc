@@ -29,7 +29,10 @@ vi.mock("./runtime-pack.js", async (original) => ({
 
 vi.mock("./linker.js", async (original) => ({
   ...(await original<typeof import("./linker.js")>()),
-  linkNativeExecutable: async () => undefined,
+  // The link leaves an empty module: a release library's debug sections are
+  // removed from the linked file.
+  linkNativeExecutable: async (options: { outputPath: string }) =>
+    writeFile(options.outputPath, new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0])),
 }));
 
 const base = { cPath: "program.ll", outPath: "library.lib.a" };
