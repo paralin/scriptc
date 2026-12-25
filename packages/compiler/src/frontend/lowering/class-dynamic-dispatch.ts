@@ -91,8 +91,10 @@ import {
 } from "./class-prototypes.js";
 import { runtimeStaticDefines } from "./class-runtime-statics.js";
 import {
+  boxesForPrototype,
   classStaticsRepresentable,
   insertClassStaticsInstall,
+  insertPrototypeStaticsInstall,
   staticTableFields,
   staticTableReadyGlobal,
 } from "./class-static-tables.js";
@@ -3241,7 +3243,11 @@ export class ClassDynamicDispatch {
    * boxes (class-static-tables.ts): a keyed read through `any`, Reflect and
    * the descriptor APIs answer from it. The table links to the base's and a
    * slot typed with a class can hold any program descendant, so the program
-   * ancestors and descendants of each boxed class get one too. */
+   * ancestors and descendants of each boxed class get one too. The table of a
+   * class that dynamic code reaches only through its prototype waits for that
+   * prototype (insertPrototypeStaticsInstall): creating it in the module's
+   * %init would end the direct method calls of the whole class family
+   * (settleMethodsIntact) in a program that never asks for it. */
   private installStaticTables(lowerer: Lowerer, functions: readonly IrFunction[]): boolean {
     if (this.boxedConstructors.size === 0) return false;
     const candidates = new Map<string, ClassInfo>();
@@ -3267,7 +3273,7 @@ export class ClassDynamicDispatch {
       descendantClasses(children, className).sort(
         (left, right) => (order.get(left) ?? 0) - (order.get(right) ?? 0),
       );
-    for (const name of this.boxedConstructors) {
+    for (const name of this.openConstructors) {
       const info = lowerer.classes.get(name);
       if (!info) continue;
       add(info);
@@ -3290,16 +3296,25 @@ export class ClassDynamicDispatch {
       for (let base = info.base; base; base = base.base) n++;
       return n;
     };
+    const open = new Set(candidates.keys());
+    for (const name of this.boxedConstructors)
+      for (let info = lowerer.classes.get(name) ?? null; info; info = info.base) add(info);
     let changed = false;
     for (const info of [...candidates.values()].sort((left, right) => depth(left) - depth(right))) {
-      if (this.staticTablesInstalled.has(info.def.name)) continue;
+      const late = this.lateStaticTables.has(info.def.name);
+      if (this.staticTablesInstalled.has(info.def.name) && !(late && open.has(info.def.name)))
+        continue;
       // A base this pass did not install (an ineligible one, whose fence
       // stays) leaves the chain incomplete: this class keeps its fence.
       let ready = true;
       for (let base = info.base; base; base = base.base)
         if (!this.staticTablesInstalled.has(base.def.name)) ready = false;
       if (!ready || !classStaticsRepresentable(lowerer, info)) continue;
-      if (!insertClassStaticsInstall(lowerer, info, functions)) continue;
+      if (!open.has(info.def.name) && insertPrototypeStaticsInstall(lowerer, info))
+        this.lateStaticTables.add(info.def.name);
+      else if (insertClassStaticsInstall(lowerer, info, functions))
+        this.lateStaticTables.delete(info.def.name);
+      else continue;
       this.staticTablesInstalled.add(info.def.name);
       changed = true;
     }
@@ -3370,6 +3385,13 @@ export class ClassDynamicDispatch {
   }
 
   private readonly boxedConstructors = new Set<string>();
+  /** The boxed classes whose value dynamic code can hold without having asked
+   * for a prototype object: some function boxes it where boxesForPrototype is
+   * false. */
+  private readonly openConstructors = new Set<string>();
+  /** The classes of staticTablesInstalled whose prototype data helper installs
+   * the table. One that turns out to be open installs it in %init as well. */
+  private readonly lateStaticTables = new Set<string>();
   /** Every class a boxed value was statically typed as, runtime error
    * classes included: the value's capsule can be any of its subclasses. */
   private readonly boxedStatic = new Set<string>();
@@ -3525,8 +3547,10 @@ export class ClassDynamicDispatch {
       if (type.kind === "object") {
         this.boxedStatic.add(type.className);
         if (isDynTypedRefType(type)) this.boxed.add(type.className);
-      } else if (type.kind === "classval") this.boxedConstructors.add(type.className);
-      else if (type.kind === "array") {
+      } else if (type.kind === "classval") {
+        this.boxedConstructors.add(type.className);
+        this.openConstructors.add(type.className);
+      } else if (type.kind === "array") {
         this.boxedArrayElems.add(typeKey(type.elem));
         discover(type.elem);
       } else if (type.kind === "record") {
@@ -3541,12 +3565,16 @@ export class ClassDynamicDispatch {
     };
     const boxedBefore = this.boxed.size;
     const boxedConstructorsBefore = this.boxedConstructors.size;
+    const openConstructorsBefore = this.openConstructors.size;
     for (const fn of functions) {
       const found = this.sites.of(fn);
       // A class starts tracking its own fields during this pass.
-      for (const { type, fieldClass } of found.boxing)
-        if (fieldClass === undefined || lowerer.classes.get(fieldClass)?.def.tracksOwnFields)
+      for (const { type, fieldClass } of found.boxing) {
+        if (type.kind === "classval" && boxesForPrototype(lowerer, fn, type.className))
+          this.boxedConstructors.add(type.className);
+        else if (fieldClass === undefined || lowerer.classes.get(fieldClass)?.def.tracksOwnFields)
           discover(type);
+      }
       if (found.serializes) this.serializesClasses = true;
       if (found.conversions) toPrimitiveSites.add(fn);
       if (found.dispatches) rewrite.add(fn);
@@ -3557,6 +3585,7 @@ export class ClassDynamicDispatch {
     // the order the scan met them.
     sortAdded(lowerer, this.boxed, boxedBefore);
     sortAdded(lowerer, this.boxedConstructors, boxedConstructorsBefore);
+    sortAdded(lowerer, this.openConstructors, openConstructorsBefore);
     changed = this.installStaticTables(lowerer, functions) || changed;
     changed = this.installIslandClassRegistration(lowerer, functions) || changed;
     changed = this.branchComputedStaticWrites(lowerer) || changed;
