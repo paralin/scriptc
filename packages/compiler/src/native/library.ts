@@ -5,7 +5,7 @@ import { requireNativeArtifact, runNativeTool } from "../backend/native-tools.js
 import { localizeElfObject, mergeAndLocalizeCoffObjects } from "../backend/object-localize.js";
 import { RuntimePackError } from "../backend/runtime-pack-core.js";
 import type { NativeRuntimePack } from "../backend/runtime-pack-native.js";
-import { executableOptimizationLinkerArgs } from "../backend/targets.js";
+import { withoutWasmDebugSections } from "../backend/wasm-sections.js";
 import type { NativeToolchain } from "./toolchain.js";
 
 function archiver(toolchain: NativeToolchain): { executable: string; args: string[] } {
@@ -132,6 +132,10 @@ export function archiveNativeLibrary(options: {
   requireNativeArtifact(options.outputPath);
 }
 
+/** Links a WASI reactor library. A release library drops the DWARF that Zig's
+ * runtime objects carry and keeps its function names, which its host needs to
+ * name the functions of a stack or a profile. Zig's one strip setting would
+ * drop both, so the DWARF is removed after the link. */
 export function linkNativeWasmLibrary(options: {
   toolchain: NativeToolchain;
   programObject: string;
@@ -146,7 +150,6 @@ export function linkNativeWasmLibrary(options: {
     "-target",
     toolchain.target.linkerTargetTriple,
     "-mexec-model=reactor",
-    ...executableOptimizationLinkerArgs("wasi", options.optimization),
     ...options.exports.map((name) => `-Wl,--export=${name}`),
     options.programObject,
     ...runtime.runtimeObjects,
@@ -156,4 +159,6 @@ export function linkNativeWasmLibrary(options: {
     options.outputPath,
   ]);
   requireNativeArtifact(options.outputPath);
+  if (options.optimization !== "dev")
+    writeFileSync(options.outputPath, withoutWasmDebugSections(readFileSync(options.outputPath)));
 }

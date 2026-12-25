@@ -165,6 +165,12 @@ describe.skipIf(!hasZig || !hasWasmPack).each(["node", "native"] as const)(
       ).toThrow();
     });
 
+    test("keeps its function names and drops the runtime's DWARF", () => {
+      expect(WebAssembly.Module.customSections(module, "name")).toHaveLength(1);
+      expect(WebAssembly.Module.customSections(module, ".debug_info")).toEqual([]);
+      expect(WebAssembly.Module.customSections(module, ".debug_line")).toEqual([]);
+    });
+
     test("matches Node across stateful calls, strings, buffers, and host callbacks", () => {
       const { api, reports, text } = instantiate();
       const values = [api.app_step(3), api.app_step(-2), api.app_step(0.5)];
