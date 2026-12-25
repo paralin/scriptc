@@ -2505,13 +2505,26 @@ export class ClassProtocols {
     );
   }
 
-  private carriesIdentity(type: ts.Type, marked: ReadonlySet<ts.Symbol>): boolean {
-    if (type.isUnionType() || type.isIntersectionType())
-      return ts.constituentTypes(type).some((part) => this.carriesIdentity(part, marked));
+  /** Whether a value of `type` can hold an object whose identity a copy would
+   * lose: a class instance, a live collection or a marked type, in a union or
+   * an array of them. `seen` holds the unions and arrays already entered, so a
+   * type that contains itself (`type Json = string | Json[]`) is walked once. */
+  private carriesIdentity(
+    type: ts.Type,
+    marked: ReadonlySet<ts.Symbol>,
+    seen: Set<ts.Type> = new Set(),
+  ): boolean {
+    if (type.isUnionType() || type.isIntersectionType()) {
+      if (seen.has(type)) return false;
+      seen.add(type);
+      return ts.constituentTypes(type).some((part) => this.carriesIdentity(part, marked, seen));
+    }
     if ((type.flags & ts.TypeFlags.Object) === 0) return false;
     if (this.checker.isArrayType(type)) {
+      if (seen.has(type)) return false;
+      seen.add(type);
       const [element] = this.checker.getTypeArguments(type as ts.TypeReference);
-      return element !== undefined && this.carriesIdentity(element, marked);
+      return element !== undefined && this.carriesIdentity(element, marked, seen);
     }
     if (this.isProgramClassInstance(type)) return true;
     // A Map or Set is a live collection: a record built from it answers the
