@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { installBytes } from "../library/cache-primitives.js";
+import { wasmLibraryPartitions } from "./native-codegen-core.js";
 import { emitNativeArtifact } from "./native-codegen.js";
 import { linkNativeExecutable } from "./linker.js";
 import type { NativeLinkFeatures } from "./native-link-info.js";
@@ -121,9 +122,11 @@ export async function compilePackedLibrary(
     const buildDir = await mkdtemp(join(tmpdir(), "scriptc-wasm-library-"));
     try {
       const program = join(buildDir, "program.o");
-      await emitNativeArtifact({
+      const llvm = await readFile(options.cPath, "utf8");
+      const { outputPaths } = await emitNativeArtifact({
         outputPath: program,
-        llvm: await readFile(options.cPath, "utf8"),
+        llvm,
+        partitions: wasmLibraryPartitions(Buffer.byteLength(llvm), optimization === "dev"),
         sourcePath: options.cPath,
         outputKind: "obj",
         optimization: optimization === "dev" ? "0" : "2",
@@ -133,7 +136,7 @@ export async function compilePackedLibrary(
       await linkNativeExecutable({
         target,
         outputPath: options.outPath,
-        inputs: [program, ...selection.runtimeObjects, ...selection.archives],
+        inputs: [...outputPaths, ...selection.runtimeObjects, ...selection.archives],
         systemLibraries: selection.systemLibraries,
         driverFlags: [
           "-target",

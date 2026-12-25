@@ -29,6 +29,7 @@ import {
   nativeHelperFailureMessage,
   nativePartitionPaths,
   nativeProgramPartitions,
+  wasmLibraryPartitions,
 } from "./native-codegen-core.js";
 import { nativeCodegenDiag } from "../diagnostics/diagnostic.js";
 import { nativeArtifactDependenciesStillMatch } from "./native-toolchain.js";
@@ -650,6 +651,14 @@ test("sanitized native artifacts fail before helper resolution", async () => {
       },
     }),
   ).rejects.toMatchObject({ diagnosticCode: "SC3002", detailCode: "sanitize_unsupported" });
+});
+
+test("a Wasm library's partitions follow its size alone", () => {
+  const megabyte = 1024 * 1024;
+  expect(wasmLibraryPartitions(megabyte / 8)).toBe(1);
+  expect(wasmLibraryPartitions(megabyte)).toBe(8);
+  expect(wasmLibraryPartitions(48 * megabyte)).toBe(16);
+  expect(wasmLibraryPartitions(200 * megabyte)).toBe(64);
 });
 
 test("program partitions follow module size and the host's threads", () => {
