@@ -236,6 +236,9 @@ function tableEntryValue(
   return lowerer.coerceToExpected(staticMemberFence(lowerer, info, display), DYN);
 }
 
+/** The name of a class's static table installer, before the class name. */
+const STATICS_INSTALLER = "%dyn.class.statics.";
+
 /** The lifted function that installs `info`'s static table on the class
  * value it receives: the class's property table linked to its base's, with
  * the class's own statics defined in JavaScript's own-key order (`length`
@@ -247,7 +250,7 @@ export function classStaticsInstaller(
   info: ClassInfo,
   loc: SrcLoc,
 ): IrFunction | null {
-  const name = `%dyn.class.statics.${info.def.name}`;
+  const name = `${STATICS_INSTALLER}${info.def.name}`;
   const existing = lowerer.liftedFnNamed(name);
   if (existing) return existing;
   const prototype = classPrototypeData(lowerer, info, loc);
@@ -449,6 +452,27 @@ export function staticTableFields(
   return fields;
 }
 
+/** The call that installs `info`'s static table on its class value. */
+function installCall(
+  lowerer: Lowerer,
+  info: ClassInfo,
+  decl: NonNullable<ClassInfo["decl"]>,
+  installer: IrFunction,
+  loc: SrcLoc,
+): IrStmt {
+  return {
+    kind: "exprStmt",
+    expr: {
+      kind: "call",
+      callee: installer.name,
+      args: [lowerer.coerceToExpected(classValueRef(lowerer, info, decl), DYN)],
+      type: VOID,
+      loc,
+    },
+    loc,
+  };
+}
+
 /** Inserts the install call at the class declaration's position in its
  * file's %init, where JavaScript evaluates the class: a read after the
  * statement sees the table, and a program that never boxes a class value
@@ -469,17 +493,7 @@ export function insertClassStaticsInstall(
   const installer = classStaticsInstaller(lowerer, info, loc);
   if (!installer) return false;
   lowerer.noteEdge(installer.name);
-  const call: IrStmt = {
-    kind: "exprStmt",
-    expr: {
-      kind: "call",
-      callee: installer.name,
-      args: [lowerer.coerceToExpected(classValueRef(lowerer, info, decl), DYN)],
-      type: VOID,
-      loc,
-    },
-    loc,
-  };
+  const call = installCall(lowerer, info, decl, installer, loc);
   const end = decl.end;
   const file = sf.fileName;
   let at = 0;
@@ -489,5 +503,66 @@ export function insertClassStaticsInstall(
     at = i + 1;
   }
   init.body.splice(at, 0, call);
+  return true;
+}
+
+/** Whether `info` declares a static property, with or without a value. */
+function declaresStaticProperty(info: ClassInfo): boolean {
+  return (
+    info.decl?.members.nodes.some(
+      (member) =>
+        ts.isPropertyDeclaration(member) &&
+        ts.getModifiers(member)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) === true,
+    ) ?? false
+  );
+}
+
+/** Whether `fn` boxes the class value `className` only where code that has a
+ * prototype object of the class or of a subclass can reach it: the
+ * `constructor` of its own prototype, or the link from a static table to the
+ * class or to a class it extends. */
+export function boxesForPrototype(lowerer: Lowerer, fn: IrFunction, className: string): boolean {
+  if (fn.name === lowerer.classes.get(className)?.def.prototypeDataHelper) return true;
+  if (!fn.name.startsWith(STATICS_INSTALLER)) return false;
+  const owner = fn.name.slice(STATICS_INSTALLER.length);
+  return owner === className || lowerer.isSubclassOf(owner, className);
+}
+
+/** Installs the static table of `info` from its prototype data helper, for a
+ * class whose value reaches dynamic code only as `prototype.constructor`: no
+ * code can read the table before it has the prototype, so the module's %init
+ * need not create either one. Returns false, and changes nothing, for a class
+ * with a static property, whose table has to follow the native storage from
+ * the class declaration on. */
+export function insertPrototypeStaticsInstall(lowerer: Lowerer, info: ClassInfo): boolean {
+  const { decl, def } = info;
+  if (!decl || declaresStaticProperty(info)) return false;
+  const helper = lowerer.liftedFnNamed(def.prototypeDataHelper);
+  const initialization = helper?.body[0];
+  if (!helper || initialization?.kind !== "if") return false;
+  // The table names the prototype, so the helper must already answer it.
+  const answers = initialization.then.findIndex(
+    (statement) =>
+      statement.kind === "assign" && statement.localId === `%g.${def.prototypeDataHelper}.ready`,
+  );
+  if (answers < 0) return false;
+  const loc = locOf(decl);
+  const installer = classStaticsInstaller(lowerer, info, loc);
+  if (!installer) return false;
+  lowerer.noteEdge(installer.name);
+  lowerer.unitEvents?.touch(helper.name);
+  initialization.then.splice(answers + 1, 0, {
+    kind: "if",
+    cond: {
+      kind: "unary",
+      op: "!",
+      operand: varRef(staticTableReadyGlobal(info), BOOL, loc),
+      type: BOOL,
+      loc,
+    },
+    then: [installCall(lowerer, info, decl, installer, loc)],
+    else_: null,
+    loc,
+  });
   return true;
 }
