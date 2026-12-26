@@ -31,7 +31,8 @@ test.skipIf(process.platform === "win32")(
           archives: [],
           systemLibraries: [],
         } as unknown as NativeRuntimePack,
-        optimization: "release",
+        // A release build also reads the linked module, which this linker does not write.
+        optimization: "dev",
         exports: ["event"],
       });
       expect(readFileSync(outputPath, "utf8")).toContain(
