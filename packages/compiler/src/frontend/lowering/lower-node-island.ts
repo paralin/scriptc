@@ -2258,6 +2258,9 @@ function withClassMethods(
   className: string,
   blame: ts.Node,
 ): IrExpr {
+  // Only an island reads the table. In a program without one, the table's
+  // runtime call would make library mode refuse the whole graph (SC4005).
+  if (lowerer.nodeIslands === null) return value;
   const builder = classMethodsBuilderOf(lowerer, className, blame, value.loc);
   if (builder === null) return value;
   return {
