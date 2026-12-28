@@ -80,6 +80,7 @@ export type {
   AnalyzeResult,
 } from "./compile-types.js";
 import { compilePackedLibrary } from "./backend/library-pack.js";
+import { libraryLanguageUnits } from "./backend/native/library-language-units.js";
 import { node24FetchCompatProfile } from "./compat/fetch-profile.js";
 import { libFnSignatures } from "./ir/builtin-signatures.js";
 import {
@@ -2882,6 +2883,8 @@ function libraryNativeFeatures(mod: IrModule, backend: "llvm"): EarlyLibraryNati
   out.copying = features.copying;
   out.textDecoderLegacy = features.legacyTextDecoder;
   out.textCodecDyn = features.textCodecDyn;
+  const languageUnits = libraryLanguageUnits(features);
+  if (languageUnits.length > 0) out.languageUnits = languageUnits;
   out.bigintBytes = features.bigintBytes;
   // scr_json.c's object model build reads inherited members through
   // scr_dyn_inherited_read (scr_dyn_invoke.c), so a program that reaches the
@@ -3014,6 +3017,7 @@ async function compileLibraryNative(
   archiveOptions.copying = features.copying;
   archiveOptions.textDecoderLegacy = features.textDecoderLegacy;
   archiveOptions.textCodecDyn = features.textCodecDyn;
+  if (features.languageUnits !== undefined) archiveOptions.languageUnits = features.languageUnits;
   archiveOptions.bigintBytes = features.bigintBytes;
   archiveOptions.dynInvoke = features.dynInvoke;
   if (features.recordSourceGet === true) archiveOptions.recordSourceGet = true;

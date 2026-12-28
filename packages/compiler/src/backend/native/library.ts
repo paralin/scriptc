@@ -16,6 +16,7 @@ import {
   publishCachedFile,
 } from "../build-cache.js";
 import { type LibArchiveOptions } from "./contracts.js";
+import { LIBRARY_LANGUAGE_UNITS } from "./library-language-units.js";
 import { clearCcCaches, ensureRuntimeObjects, stageRuntimeObjects } from "./runtime-objects.js";
 import { runtimeSrcDir, LIB_RUNTIME_SOURCES, runtimeFingerprint } from "./runtime-inputs.js";
 import { SANITIZER_FLAG } from "../sanitizer-checks.js";
@@ -149,6 +150,7 @@ export async function compileLibArchive(opts: LibArchiveOptions): Promise<void> 
     ...(opts.processFeatures === true ? ["scr_process_features.c"] : []),
     ...(opts.arrJoinStr === true ? ["scr_arr_join_str.c"] : []),
     ...(opts.textCodecDyn === true ? ["scr_text_codec_dyn.c"] : []),
+    ...(opts.languageUnits ?? []).map((unit) => LIBRARY_LANGUAGE_UNITS[unit]),
     // A checked cast of a dynamic value adopts the object through
     // scr_decl_adopt.c, and an instanceof on one reads its prototype through
     // scr_dyn_class_test.c. The program object names both, so an archive

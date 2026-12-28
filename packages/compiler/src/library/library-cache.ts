@@ -12,6 +12,7 @@ import {
   type FrontendInputSnapshot,
 } from "../frontend/input-tracker.js";
 import { rebaseSourceLocations, semanticallyEqualSource } from "./semantic-source.js";
+import type { LibraryLanguageUnit } from "../backend/native/library-language-units.js";
 import { wasmSimdKeyParts } from "../backend/target-cpu.js";
 import { tokenPositionEquivalentSource } from "../frontend/token-equivalence.js";
 import { compilerImplementationIdentity } from "./compiler-self-identity.js";
@@ -72,6 +73,9 @@ export interface EarlyLibraryNativeFeatures {
   textDecoderLegacy: boolean;
   /** Codec records cross checked-dynamic slots through scr_text_codec_dyn.c. */
   textCodecDyn: boolean;
+  /** The units for parts of the language that the program calls
+   * (native/library-language-units.ts). Absent when it calls none. */
+  languageUnits?: LibraryLanguageUnit[];
   bigintBytes: boolean;
   /** Native i64/u64 accessors and formatting (scr_ints.c). Absent (false)
    * otherwise. */

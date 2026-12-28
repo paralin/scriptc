@@ -1,4 +1,5 @@
 import type { NativeOptimization } from "../optimization.js";
+import type { LibraryLanguageUnit } from "./library-language-units.js";
 import { type WindowsSubsystem } from "../targets.js";
 
 export interface CcOptions {
@@ -659,6 +660,8 @@ export interface LibArchiveOptions {
   textDecoderLegacy?: boolean;
   /** Typed text codecs crossing checked-dynamic storage: scr_text_codec_dyn.c. */
   textCodecDyn?: boolean;
+  /** The units for parts of the language that the program calls. */
+  languageUnits?: readonly LibraryLanguageUnit[];
   /** See CcOptions.bigintBytes: the SameValueZero/element-value methods of a
    * BigInt typed array, in the archive's bytes and json units. */
   bigintBytes?: boolean;

@@ -31,6 +31,7 @@ export const NATIVE_RECIPE_IMPLEMENTATION_PATHS = [
   "native/contracts",
   "native/program-shards",
   "native/library",
+  "native/library-language-units",
   "native/object-merge",
   "native/compiler-fingerprint",
   "native/linker-fingerprint",

@@ -70,6 +70,8 @@ export function libraryArchiveFeatures(options: LibArchiveOptions): NativeLinkFe
     // A program that can create a proxy installs the descriptor and set table
     // from its initializer, so the archive carries scr_dyn_proxy_ops.c.
     ...(options.proxy === true ? { proxy: true } : {}),
+    // The units for parts of the language that the program calls.
+    ...Object.fromEntries((options.languageUnits ?? []).map((unit) => [unit, true])),
     dc: false,
     dynAsync: false,
     events: false,

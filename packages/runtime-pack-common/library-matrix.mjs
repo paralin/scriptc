@@ -1,3 +1,19 @@
+/** The optional units for parts of the language that a synchronous program can
+ * call. The compiler links each for a program that calls it. */
+export const LIBRARY_LANGUAGE_SOURCES = [
+  "scr_dyn_array_iter.c",
+  "scr_dyn_collections.c",
+  "scr_dyn_integrity.c",
+  "scr_dyn_fn_own.c",
+  "scr_gen_bind.c",
+  "scr_gen_receiver.c",
+  "scr_js_iterator.c",
+  "scr_record_source_delete.c",
+  "scr_record_view_frozen.c",
+  "scr_dyn_reflect_proto.c",
+  "scr_type_origin.c",
+];
+
 /** Runtime library modes have distinct trap and state ownership contracts. */
 export function withLibraryRuntimeFlavors(matrix) {
   // A wasm pack carries the EventTarget unit in every flavor (AbortSignal
@@ -72,6 +88,8 @@ export function withLibraryRuntimeFlavors(matrix) {
     "scr_process_features.c",
     // Text codecs crossing untyped slots keep the same records and streaming state.
     "scr_text_codec_dyn.c",
+    // The units for parts of the language (backend/native/library-language-units.ts).
+    ...LIBRARY_LANGUAGE_SOURCES,
   ]);
   const libraryUnits = [
     ...matrix.runtime_units.filter(
