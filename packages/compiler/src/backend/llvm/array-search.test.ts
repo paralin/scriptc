@@ -73,8 +73,12 @@ test.each([32, 64] as const)("reference arrays compare slots, four per step (%i-
   expect(llvm).toMatch(/call double @sc_arr_index_of_ptr\(ptr .*, ptr .*\)/);
   expect(llvm).toMatch(/fcmp oge double %.*, 0\.0/);
   const fn = helper(llvm, "sc_arr_index_of_ptr");
-  expect(fn.match(/icmp eq i64 %qs\d, %needle/g)).toHaveLength(4);
-  expect(fn).toContain("icmp eq i64 %s, %needle");
+  // Slots are 8 bytes apart, and only the pointer in one is compared: a
+  // 32-bit target's pointer store leaves the slot's upper half unwritten.
+  const word = bits === 64 ? "i64" : "i32";
+  expect(fn).toContain("getelementptr inbounds i64, ptr %data");
+  expect(fn.match(new RegExp(`icmp eq ${word} %qs\\d, %needle`, "g"))).toHaveLength(4);
+  expect(fn).toContain(`icmp eq ${word} %s, %needle`);
   expect(llvm).not.toContain("sc_arr_index_of_str");
 });
 
