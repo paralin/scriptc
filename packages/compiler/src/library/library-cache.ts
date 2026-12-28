@@ -46,21 +46,7 @@ interface EarlyLibraryCacheStamp {
     semanticIr: CachedLibraryFile | null;
     sources: CachedLibraryFile | null;
   };
-  native: {
-    backend: "llvm";
-    regex: boolean;
-    assert: boolean;
-    inspect: boolean;
-    symbol: boolean;
-    bigint: boolean;
-    searchParams: boolean;
-    emitter: boolean;
-    zlib: boolean;
-    x509: boolean;
-    copying: boolean;
-    textDecoderLegacy: boolean;
-    bigintBytes: boolean;
-  };
+  native: EarlyLibraryNativeFeatures;
   integrity: string;
 }
 
@@ -84,6 +70,8 @@ export interface EarlyLibraryNativeFeatures {
   x509: boolean;
   copying: boolean;
   textDecoderLegacy: boolean;
+  /** Codec records cross checked-dynamic slots through scr_text_codec_dyn.c. */
+  textCodecDyn: boolean;
   bigintBytes: boolean;
   /** Native i64/u64 accessors and formatting (scr_ints.c). Absent (false)
    * otherwise. */
@@ -192,6 +180,7 @@ const BOOLEAN_NATIVE_KEYS = [
   "x509",
   "copying",
   "textDecoderLegacy",
+  "textCodecDyn",
   "bigintBytes",
   "mutableBuffers",
   "fnMemberProps",

@@ -70,6 +70,8 @@ export function withLibraryRuntimeFlavors(matrix) {
     // executable flavors compile.
     "scr_js_wrapper.c",
     "scr_process_features.c",
+    // Text codecs crossing untyped slots keep the same records and streaming state.
+    "scr_text_codec_dyn.c",
   ]);
   const libraryUnits = [
     ...matrix.runtime_units.filter(

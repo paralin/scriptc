@@ -2881,6 +2881,7 @@ function libraryNativeFeatures(mod: IrModule, backend: "llvm"): EarlyLibraryNati
   out.x509 = features.x509;
   out.copying = features.copying;
   out.textDecoderLegacy = features.legacyTextDecoder;
+  out.textCodecDyn = features.textCodecDyn;
   out.bigintBytes = features.bigintBytes;
   // scr_json.c's object model build reads inherited members through
   // scr_dyn_inherited_read (scr_dyn_invoke.c), so a program that reaches the
@@ -3012,6 +3013,7 @@ async function compileLibraryNative(
   archiveOptions.x509 = features.x509;
   archiveOptions.copying = features.copying;
   archiveOptions.textDecoderLegacy = features.textDecoderLegacy;
+  archiveOptions.textCodecDyn = features.textCodecDyn;
   archiveOptions.bigintBytes = features.bigintBytes;
   archiveOptions.dynInvoke = features.dynInvoke;
   if (features.recordSourceGet === true) archiveOptions.recordSourceGet = true;

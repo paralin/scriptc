@@ -61,6 +61,7 @@ describe("library archive runtime gates", () => {
       "regex",
       "copying",
       "textDecoderLegacy",
+      "textCodecDyn",
       "bigintBytes",
       "zlib",
       "assert",

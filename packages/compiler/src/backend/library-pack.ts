@@ -92,7 +92,7 @@ export function libraryArchiveFeatures(options: LibArchiveOptions): NativeLinkFe
     dnsPromises: false,
     dnsResolve: false,
     dgramDyn: false,
-    textCodecDyn: false,
+    textCodecDyn: options.textCodecDyn ?? false,
     watch: false,
     watchFile: false,
     watchEvents: false,
