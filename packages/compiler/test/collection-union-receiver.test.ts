@@ -57,8 +57,10 @@ console.log(holder.map?.get("a"), read("b"));
   const text = lowered(mod);
   expect(text).toContain('"mapIntrinsic"');
   expect(text).not.toContain('"dynInvoke"');
-  // The receiver evaluates once, into the hidden local the narrowing uses.
-  expect(text).toContain("%propertyRecv");
+  // Each `??=` answers the collection itself, so the call takes it directly
+  // and the receiver evaluates once.
+  expect(text.match(/"kind":"nullish"/g)?.length).toBe(2);
+  expect(text).not.toContain("%propertyRecv");
 });
 
 test("a chained Set call on a ??= receiver lowers to a static intrinsic", async () => {
@@ -73,7 +75,8 @@ console.log(holder.setv?.size);
   const text = lowered(mod);
   expect(text).toContain('"setIntrinsic"');
   expect(text).not.toContain('"dynInvoke"');
-  expect(text).toContain("%propertyRecv");
+  expect(text.match(/"kind":"nullish"/g)?.length).toBe(1);
+  expect(text).not.toContain("%propertyRecv");
 });
 
 test("||=, plain assignment, conditional and comma receivers lower statically", async () => {

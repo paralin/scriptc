@@ -479,6 +479,27 @@ export function lowerShortCircuitAssignment(lowerer: Lowerer, expr: ts.BinaryExp
   // slot, so a kept layout would rebuild an existing value and take a later
   // write through it (SC2021), as the plain assignment's store does.
   refuseCopiedStore(lowerer, target, storage, expr.right);
+  // `const seen = (state.seen ??= new Map())`: the checker joins the untyped
+  // empty collection in as `Map<any, any>`, which the slot's own arm does not
+  // convert to. It is built as that arm, as the fallback of `a ?? b` is, and
+  // the expression, never nullish here, answers the arm.
+  const present = nullish && rhs === null ? presentArmOf(lowerer, read.type) : null;
+  const fresh = present !== null ? lowerer.emptyCollectionFor(expr.right, present) : null;
+  if (present !== null && fresh !== null && typeEquals(fresh.type, present)) {
+    const built = lowerer.declareHiddenLocal("%shortCircuitValue", present);
+    const ref = varRef(built.id, present, loc);
+    const right: IrExpr = {
+      kind: "seqExpr",
+      stmts: [
+        { kind: "varDecl", localId: built.id, init: fresh, loc },
+        write(lowerer.coerceInto(expr.right, ref, storage)),
+      ],
+      result: ref,
+      type: present,
+      loc,
+    };
+    return finish({ kind: "nullish", left: read, right, type: present, loc });
+  }
   const value = rhs ?? lowerer.lowerExprExpecting(expr.right, storage);
   const assigned = lowerer.declareHiddenLocal("%shortCircuitValue", value.type);
   const ref = varRef(assigned.id, value.type, loc);
@@ -510,6 +531,15 @@ export function lowerShortCircuitAssignment(lowerer: Lowerer, expr: ts.BinaryExp
     return finish(right);
   }
   return finish({ kind: "nullish", left: read, right, type: read.type, loc });
+}
+
+/** The one arm of an optional union that is not undefined or null, or null. */
+function presentArmOf(lowerer: Lowerer, type: IrType): IrType | null {
+  if (type.kind !== "union") return null;
+  const arms = lowerer.unions.get(type.unionId)?.arms;
+  if (!arms || !arms.some(isUnitType)) return null;
+  const rest = arms.filter((arm) => !isUnitType(arm));
+  return rest.length === 1 ? rest[0]! : null;
 }
 
 /** The value type of a pure index-signature record shape (no declared
