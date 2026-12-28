@@ -787,6 +787,33 @@ function dynTupleRestRead(lowerer: Lowerer, node: ts.ElementAccessExpression): b
   return rest !== null && Number(key.text) >= rest;
 }
 
+/**
+ * Whether symbol is a `let c;` or `var c;` binding with no type and no
+ * initializer, in TypeScript or JavaScript. Its flow types come from what the
+ * code assigns, and the checker's types for those values can omit undefined
+ * (`c = s[i]` past the end, or at a hole of a sparse table), so a read keeps
+ * the actual value instead of checking it into the flow type.
+ */
+function isUntypedBareBinding(symbol: ts.Symbol | null | undefined): boolean {
+  return (
+    !!symbol &&
+    symbol.declarations.some(
+      (decl) =>
+        ts.isVariableDeclaration(decl) &&
+        decl.initializer === undefined &&
+        decl.type === undefined &&
+        ts.isIdentifier(decl.name) &&
+        decl.parent?.parent !== undefined &&
+        ts.isVariableStatement(decl.parent.parent) &&
+        !/@type\b/.test(
+          ts
+            .getSourceFileOfNode(decl)
+            .text.slice(decl.parent?.parent?.pos ?? decl.pos, ts.tokenStartOfNode(decl)),
+        ),
+    )
+  );
+}
+
 export function maybeNarrow(lowerer: Lowerer, expr: IrExpr, node: ts.Node): IrExpr {
   // A checked-dynamic tuple binding read at a rest slot answers whatever
   // the array holds there (undefined when shorter than this position).
@@ -962,6 +989,7 @@ export function maybeNarrow(lowerer: Lowerer, expr: IrExpr, node: ts.Node): IrEx
         if (bound && lowerer.mapTypeOf(bound)?.kind === "dyn") return expr;
       }
     }
+    if (ts.isIdentifier(node) && isUntypedBareBinding(lowerer.resolveValueSymbol(node))) return expr;
     if (isJsSourceFile(ts.getSourceFileOfNode(node)) && ts.isIdentifier(node)) {
       const symbol = lowerer.resolveValueSymbol(node);
       if (
@@ -999,27 +1027,6 @@ export function maybeNarrow(lowerer: Lowerer, expr: IrExpr, node: ts.Node): IrEx
         symbol &&
         symbol.declarations.some(
           (decl) => ts.isVariableDeclaration(decl) && jsBindingHasOpenWrites(lowerer, decl),
-        )
-      )
-        return expr;
-      // A `let c;` binding without a type takes its flow types from what
-      // the code assigns, and the checker's types for those values can omit
-      // undefined (`c = s[i]` past the end): reads keep the actual value.
-      if (
-        symbol &&
-        symbol.declarations.some(
-          (decl) =>
-            ts.isVariableDeclaration(decl) &&
-            decl.initializer === undefined &&
-            decl.type === undefined &&
-            ts.isIdentifier(decl.name) &&
-            decl.parent?.parent !== undefined &&
-            ts.isVariableStatement(decl.parent.parent) &&
-            !/@type\b/.test(
-              ts
-                .getSourceFileOfNode(decl)
-                .text.slice(decl.parent?.parent?.pos ?? decl.pos, ts.tokenStartOfNode(decl)),
-            ),
         )
       )
         return expr;
